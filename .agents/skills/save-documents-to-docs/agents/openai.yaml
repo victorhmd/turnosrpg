@@ -1,0 +1,4 @@
+interface:
+  display_name: "Save Documents to Docs"
+  short_description: "Save project documents inside the docs folder"
+  default_prompt: "Use $save-documents-to-docs to create this document inside the project docs folder."

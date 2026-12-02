@@ -1,90 +1,69 @@
-import { useState, useEffect } from "react";
-import { Button, Grid, Typography } from '@mui/material';
-import { Box, Container } from '@mui/system';
-import { Pause, PlayArrow, RestartAlt } from "@mui/icons-material";
+import { Pause, PlayArrow, RestartAlt } from '@mui/icons-material';
+import { Button, Stack, Tooltip, Typography } from '@mui/material';
+import { useEffect, useRef, useState } from 'react';
 
-const Stopwatch = (props: any) => {
-    const [time, setTime] = useState(0);
-    const [running, setRunning] = useState(false);
+export default function Stopwatch({ trigger }: { trigger: number }) {
+  const [elapsed, setElapsed] = useState(0);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
+  const lastTrigger = useRef(trigger);
 
+  useEffect(() => {
+    if (startedAt === null) return;
+    const interval = window.setInterval(() => setNow(performance.now()), 10);
+    return () => window.clearInterval(interval);
+  }, [startedAt]);
 
-
-    useEffect(() => {
-        let interval: any;
-        if (running) {
-            interval = setInterval(() => {
-                setTime((prevTime) => prevTime + 10);
-            }, 10);
-        } else if (!running) {
-            clearInterval(interval);
-        }
-        return () => clearInterval(interval);
-    }, [running]);
-
-    function startOrPause() {
-        setRunning(!running);
-    };
-
-    function reset() {
-        setTime(0);
-    };
-
-    function resetAndStart() {
-        if (running) {
-            setRunning(false);
-            setTime(0);
-            setRunning(true);
-        }
-
+  useEffect(() => {
+    if (lastTrigger.current === trigger) return;
+    lastTrigger.current = trigger;
+    if (startedAt !== null) {
+      const time = performance.now();
+      setElapsed(0);
+      setNow(time);
+      setStartedAt(time);
     }
+  }, [trigger, startedAt]);
 
-    useEffect(() => {
-        resetAndStart();
-    }, [props.trigger])
+  function toggle() {
+    const time = performance.now();
+    if (startedAt === null) {
+      setNow(time);
+      setStartedAt(time);
+    } else {
+      setElapsed(elapsed + time - startedAt);
+      setStartedAt(null);
+    }
+  }
 
+  const running = startedAt !== null;
+  const toggleLabel = running ? 'Pausar cronômetro' : 'Iniciar cronômetro';
+  const time = elapsed + (startedAt === null ? 0 : now - startedAt);
+  const display = [Math.floor(time / 60000), Math.floor(time / 1000) % 60, Math.floor(time / 10) % 100]
+    .map(value => String(value).padStart(2, '0')).join(':');
 
-    return (
-        <Container sx={{ paddingLeft: "0px !important" }}>
-            <Box sx={{ display: { xs: 'none', md: 'flex' } }}>
-                <Grid container spacing={1} alignItems="center" mb={3}>
-                    <Grid item xs={12} sx={{ textAlign: 'center' }} alignItems="center">
-                        <Typography variant="h5">{("0" + Math.floor((time / 60000) % 60)).slice(-2)}: {("0" + Math.floor((time / 1000) % 60)).slice(-2)}: {("0" + ((time / 10) % 100)).slice(-2)}</Typography>
-                    </Grid>
-                    <Grid item xs={6} textAlign="end">
-                        <Button onClick={() => startOrPause()} variant="contained" color={!running ? "success" : "info"} name="btnStarStop">
-                            {running ? <Pause /> : <PlayArrow />}
-                        </Button>
-                    </Grid>
-                    <Grid item xs={6}>
-                        <Button onClick={() => reset()} disabled={running} variant="contained" color="warning" sx={{ marginLeft: '10px' }} name="btnReset">
-                            <RestartAlt />
-                        </Button>
-                    </Grid>
-                </Grid>
-            </Box>
-
-            <Box sx={{ display: { xs: 'flex', md: 'none', justifyContent: 'center' } }}>
-                <Grid container spacing={1} alignItems="center" mb={3}>
-                    <Grid item xs={12} sx={{ textAlign: 'center' }} >
-                        <Typography variant="h4">{("0" + Math.floor((time / 60000) % 60)).slice(-2)}: {("0" + Math.floor((time / 1000) % 60)).slice(-2)}: {("0" + ((time / 10) % 100)).slice(-2)}</Typography>
-                    </Grid>
-                    <Grid item xs={6} textAlign="center">
-                        <Button onClick={() => setRunning(!running)} variant="contained" color={!running ? "success" : "info"}>
-                            {running ? <Pause /> : <PlayArrow />}
-                        </Button>
-                    </Grid>
-                    <Grid item xs={6}>
-                        <Button onClick={() => setTime(0)} disabled={running} variant="contained" color="warning" sx={{ marginLeft: '10px' }}>
-                            <RestartAlt />
-                        </Button>
-                    </Grid>
-                </Grid>
-            </Box>
-
-
-
-        </Container>
-    );
-};
-
-export default Stopwatch;
+  return (
+    <Stack spacing={0.5} alignItems="center">
+      <Typography role="timer" aria-label="Cronômetro do turno" variant="h5"
+        sx={{ fontVariantNumeric: 'tabular-nums' }}>
+        {display}
+      </Typography>
+      <Stack direction="row" spacing={1}>
+        <Tooltip title={toggleLabel} arrow>
+          <Button variant="contained" color={running ? 'info' : 'success'} onClick={toggle}
+            aria-label={toggleLabel} sx={{ minWidth: 44, width: 44 }}>
+            {running ? <Pause /> : <PlayArrow />}
+          </Button>
+        </Tooltip>
+        <Tooltip title="Zerar cronômetro" arrow>
+          <span>
+            <Button variant="contained" color="warning" disabled={running} onClick={() => setElapsed(0)}
+              aria-label="Zerar cronômetro" sx={{ minWidth: 44, width: 44 }}>
+              <RestartAlt />
+            </Button>
+          </span>
+        </Tooltip>
+      </Stack>
+    </Stack>
+  );
+}
